@@ -14,6 +14,8 @@ Na primeira execução, os iniciadores criam `server/.venv` e instalam as depend
 
 ## Como executar
 
+Neste guia, a raiz do projeto é a pasta `VETRA_ROBOT/`. Execute os comandos a partir dela.
+
 Na pasta `script shell`, abra um dos iniciadores:
 
 | Modo | Arquivo | Painel |
@@ -53,6 +55,7 @@ O conjunto incluído tem 54 fotos de cinco culturas. Tomate, pimentão, morango 
 | Caminho | Conteúdo |
 | --- | --- |
 | `robot/` | Missão, navegação, captura, cenas e fotos de simulação |
+| `esp_code/` | Firmwares do [carro ESP32](esp_code/CarroESP32/README.md) e da [ESP32-CAM](esp_code/CameraESP32/README.md) |
 | `server/src/` | Painel, API, histórico e inferência |
 | `server/models/best.pt` | Checkpoint de classificação |
 | `server/vendor/yolov5/` | Código YOLOv5 fixado para esta integração |

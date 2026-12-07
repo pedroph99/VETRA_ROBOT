@@ -2,6 +2,9 @@ VETRA - GUIA PARA RODAR
 ======================
 Atualização: 20/11/2026 - captura da cena vinculada à inferência.
 
+Neste guia, a raiz do projeto é VETRA_ROBOT/.
+Execute os comandos a partir dessa pasta.
+
 INICIAR NO WINDOWS
 1. Use Python 3.13 (ambiente validado: 3.13.14, CPU).
 2. Na pasta "script shell", execute "Iniciar Inspecao Estufa.cmd".
@@ -95,6 +98,9 @@ Para regenerar e verificar o modelo, com o CoppeliaSim parado:
 
 GUIA_PARA_RODAR.txt          Guia autoritativo na raiz.
 script shell/               Iniciadores .cmd e PowerShell.
+esp_code/
+  CarroESP32/               Firmware do carro ESP32 e README de gravação.
+  CameraESP32/              Firmware da ESP32-CAM e README de gravação.
 server/
   src/main.py               Painel, histórico e API local.
   src/inference_app.py      API de inferência em processo independente.
@@ -160,6 +166,14 @@ GET /api/classification/health: disponibilidade do modelo local.
 503 se não disponível/ocupado, 413 por tamanho, 415 por tipo,
 422 por imagem inválida ou cultura não suportada.
 O cliente espera até 45 segundos e não usa respostas artificiais como fallback.
+
+CÂMERA REAL (ESP32-CAM)
+POST /api/classification/camera?crop=Tomate (sem corpo)
+O servidor busca um JPEG em VETRA_CAMERA_URL (padrão
+http://192.168.4.200/capture, ESP32-CAM na rede CarroESP32) e responde no
+mesmo formato do /predict. 502 se a câmera não responder em 10 s.
+O PC precisa estar conectado à rede CarroESP32. Firmwares em
+esp_code/CameraESP32 e esp_code/CarroESP32.
 
 HISTÓRICO E COMPATIBILIDADE
 Os dados anteriores e cenários foram preservados. Resultados antigos são

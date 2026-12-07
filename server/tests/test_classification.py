@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import URLError
 
 import httpx
 from PIL import Image
@@ -154,3 +155,20 @@ class ClassificationApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_pixel_limit(self):
         with patch("server.src.classification.router.MAX_PIXELS", 100):
             self.assertEqual((await self.post()).status_code, 422)
+
+    async def test_camera_capture(self):
+        camera = io.BytesIO(self.photo)
+        with patch("server.src.classification.router.urlopen", return_value=camera):
+            response = await self.client.post(
+                "/api/classification/camera", params={"crop": "Tomate"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["predicted_class"], TYLCV)
+        self.assertEqual(self.classifier.size, (32, 32))
+
+    async def test_camera_offline(self):
+        with patch("server.src.classification.router.urlopen",
+                   side_effect=URLError("sem rota")):
+            response = await self.client.post(
+                "/api/classification/camera", params={"crop": "Tomate"})
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(self.classifier.calls, 0)

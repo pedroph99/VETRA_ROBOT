@@ -2,6 +2,8 @@
 
 import warnings
 from io import BytesIO
+from urllib.error import URLError
+from urllib.request import urlopen
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from PIL import Image, UnidentifiedImageError
@@ -9,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from server.src.classification.model import ModelBusy
 from server.src.classification.schemas import Prediction
+from server.src.config import CAMERA_URL
 
 router = APIRouter(prefix="/api/classification", tags=["classificação"])
 MAX_BYTES = 5 * 1024 * 1024
@@ -61,13 +64,7 @@ def health(request: Request):
     },
 )
 async def predict(request: Request, crop: str = Query(min_length=1, max_length=60)):
-    classifier = getattr(request.app.state, "classifier", None)
-    if classifier is None:
-        raise HTTPException(
-            503, "Modelo indisponível; não há fallback para resultado simulado."
-        )
-    if crop not in classifier.knowledge.data["culturas"]:
-        raise HTTPException(422, "Cultura não suportada nesta integração.")
+    classifier = ready_classifier(request, crop)
     if request.headers.get("content-type", "").split(";")[0].strip() not in (
         "image/jpeg",
         "image/png",
@@ -80,6 +77,40 @@ async def predict(request: Request, crop: str = Query(min_length=1, max_length=6
         if len(data) + len(chunk) > MAX_BYTES:
             raise HTTPException(413, "Foto excede 5 MiB.")
         data.extend(chunk)
+    return await classify(classifier, data, crop)
+
+
+@router.post("/camera", response_model=Prediction)
+async def camera(request: Request, crop: str = Query(min_length=1, max_length=60)):
+    """Captura uma foto na ESP32-CAM (CAMERA_URL) e classifica."""
+    classifier = ready_classifier(request, crop)
+    data = await run_in_threadpool(fetch_camera)
+    return await classify(classifier, data, crop)
+
+
+def ready_classifier(request, crop):
+    classifier = getattr(request.app.state, "classifier", None)
+    if classifier is None:
+        raise HTTPException(
+            503, "Modelo indisponível; não há fallback para resultado simulado."
+        )
+    if crop not in classifier.knowledge.data["culturas"]:
+        raise HTTPException(422, "Cultura não suportada nesta integração.")
+    return classifier
+
+
+def fetch_camera():
+    try:
+        with urlopen(CAMERA_URL, timeout=10) as response:
+            data = response.read(MAX_BYTES + 1)
+    except (URLError, OSError) as exc:
+        raise HTTPException(502, f"Câmera indisponível em {CAMERA_URL}.") from exc
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "Foto excede 5 MiB.")
+    return data
+
+
+async def classify(classifier, data, crop):
     image = await run_in_threadpool(decode_image, data)
     try:
         return await run_in_threadpool(classifier.analyze, image, crop)
